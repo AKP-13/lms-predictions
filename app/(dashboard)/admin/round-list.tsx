@@ -122,7 +122,7 @@ export function RoundListCard({
   const pot = new Intl.NumberFormat('en-GB', {
     style: 'currency',
     currency: game.currency,
-    maximumFractionDigits: 0
+    trailingZeroDisplay: 'stripIfInteger'
   }).format(game.pot);
 
   return (

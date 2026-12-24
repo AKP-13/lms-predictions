@@ -71,6 +71,14 @@ describe('Round list', () => {
     expect(fact('Pot')).toHaveTextContent('£60');
   });
 
+  it('shows the pence of a pot that is not a whole number of pounds', () => {
+    const game = { ...laterRound.game!, pot: 31.5 };
+    render(
+      <RoundListCard roundList={{ ...laterRound, game }} deadline={deadline} />
+    );
+    expect(fact('Pot')).toHaveTextContent('£31.50');
+  });
+
   it('shows the count of picks against the players in a later round', () => {
     render(<RoundListCard roundList={laterRound} deadline={deadline} />);
     expect(screen.getByText('3 of 4 picks are in')).toBeInTheDocument();
