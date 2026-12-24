@@ -5,6 +5,7 @@ import {
   returnIsPastSubmissionDeadline,
   returnSubmissionDeadline,
   formatCountdown,
+  formatDeadline,
   GameweekEvent
 } from './gameweek';
 import { MAX_GW } from './constants';
@@ -236,5 +237,19 @@ describe('formatCountdown', () => {
 
   it('returns null after the deadline', () => {
     expect(formatCountdown(deadline, deadline + MINUTE)).toBeNull();
+  });
+});
+
+describe('formatDeadline', () => {
+  it('gives UK time in winter', () => {
+    expect(formatDeadline(Date.UTC(2026, 10, 13, 18, 0))).toBe(
+      'Fri 13 Nov, 18:00'
+    );
+  });
+
+  it('gives UK time in summer', () => {
+    expect(formatDeadline(Date.UTC(2026, 7, 14, 17, 0))).toBe(
+      'Fri 14 Aug, 18:00'
+    );
   });
 });

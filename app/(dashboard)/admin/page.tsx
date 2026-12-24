@@ -1,11 +1,16 @@
 import { redirect } from 'next/navigation';
 import { isAdminEmail } from '@/lib/admin';
 import { auth } from '@/lib/auth';
+import { roundListFor } from '@/lib/round-list';
+import { RoundListCard } from './round-list';
 
 // The admin page of the Premier League game. Only the admin gets in.
 export default async function AdminPage() {
   const session = await auth();
-  if (!isAdminEmail(session?.user?.email)) redirect('/');
+  const userId = session?.user?.id;
+  if (!userId || !isAdminEmail(session.user?.email)) redirect('/');
+
+  const { roundList, deadline } = await roundListFor(userId);
 
   return (
     <div className="mx-auto flex w-full max-w-[45rem] flex-col gap-4 md:gap-5 md:pt-4">
@@ -17,6 +22,8 @@ export default async function AdminPage() {
           Premier League game
         </p>
       </header>
+
+      <RoundListCard roundList={roundList} deadline={deadline} />
     </div>
   );
 }

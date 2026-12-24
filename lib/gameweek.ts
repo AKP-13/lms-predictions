@@ -50,6 +50,20 @@ export const returnIsPastSubmissionDeadline = ({
   return deadline !== null && new Date().getTime() > deadline;
 };
 
+const DEADLINE_FORMAT = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/London',
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false
+});
+
+// "Fri 14 Aug, 18:00", in UK time on every device.
+export const formatDeadline = (deadline: number): string =>
+  DEADLINE_FORMAT.format(deadline);
+
 export const MINUTE_MS = 60 * 1000;
 
 // "2d 4h", "1h 48m" or "12m". A part minute rounds up, so the last minute is "1m".
