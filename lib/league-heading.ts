@@ -8,7 +8,7 @@ import { resolvePredictionGameweek } from './gameweek';
 
 // Caches only the number: the bootstrap is too big for the fetch cache.
 // It throws on a failure, so the cache never keeps a missing gameweek.
-const fetchPickWeek = unstable_cache(
+export const fetchPickWeek = unstable_cache(
   async () => {
     // Every dashboard page waits for this, so a slow FPL must not hold them.
     const res = await fetch(FPL_BOOTSTRAP_URL, {

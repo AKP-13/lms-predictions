@@ -4,7 +4,9 @@ import {
   CurrentGameId,
   CurrentGameResults,
   LeagueHeading,
-  Results
+  Results,
+  RoundList,
+  RoundListPick
 } from './definitions';
 
 export async function fetchResultsData({
@@ -436,5 +438,165 @@ export async function fetchLeagueHeading({
   } catch (error) {
     console.error('Database Error:', error);
     throw new Error('Failed to fetch the league heading.');
+  }
+}
+
+// The round list of the latest game in the league of the user.
+// The round stays at the gameweek of a pending pick. Without one, it is the pick week.
+export async function fetchRoundList({
+  userId,
+  gameweek
+}: {
+  userId: string;
+  gameweek: number | null;
+}): Promise<RoundList | null> {
+  try {
+    const gameQuery = await sql.query<{
+      league_id: number;
+      league_name: string | null;
+      game_id: number | null;
+      game_number: number | null;
+      entry_cost: number | null;
+      currency: string | null;
+      gameweek: number | null;
+    }>(
+      `
+        WITH user_league AS (
+            SELECT ${USER_LEAGUE_ID_SQL} AS league_id
+        ), games_numbered AS (
+            SELECT
+                id
+                , entry_cost
+                , currency
+                , ROW_NUMBER() OVER (ORDER BY id)::int AS game_number
+            FROM games
+            WHERE league_id = (SELECT league_id FROM user_league)
+        ), latest_game AS (
+            SELECT *
+            FROM games_numbered
+            ORDER BY id DESC
+            LIMIT 1
+        )
+        SELECT
+            user_league.league_id
+            , leagues.league_name
+            , latest_game.id AS game_id
+            , latest_game.game_number
+            , latest_game.entry_cost::float AS entry_cost
+            , latest_game.currency
+            , COALESCE((
+                SELECT
+                    MIN(fpl_gw)
+                FROM results
+                WHERE game_id = latest_game.id
+                    AND correct IS NULL
+            ), ($2)::int) AS gameweek
+        FROM user_league
+        JOIN leagues ON leagues.id = user_league.league_id
+        LEFT JOIN latest_game ON TRUE;
+      `,
+      [userId, gameweek]
+    );
+
+    const game = gameQuery.rows[0];
+    if (!game?.league_name) return null;
+    if (game.game_id === null || game.game_number === null) {
+      return { leagueName: game.league_name, game: null };
+    }
+
+    const totalsQuery = await sql.query<{
+      round: number;
+      round_1_picks: number;
+      out_count: number;
+    }>(
+      `
+        SELECT
+            (COUNT(DISTINCT fpl_gw) FILTER (WHERE fpl_gw < ($2)))::int + 1 AS round
+            , (COUNT(DISTINCT user_id) FILTER (WHERE fpl_gw = (
+                SELECT
+                    MIN(fpl_gw)
+                FROM results
+                WHERE game_id = ($1)
+            )))::int AS round_1_picks
+            , (COUNT(DISTINCT user_id) FILTER (WHERE correct IS FALSE))::int AS out_count
+        FROM results
+        WHERE game_id = ($1);
+      `,
+      [game.game_id, game.gameweek]
+    );
+    const totals = totalsQuery.rows[0];
+
+    const summary = {
+      gameNumber: game.game_number,
+      pot: (game.entry_cost ?? 0) * totals.round_1_picks,
+      currency: game.currency ?? 'GBP',
+      outCount: totals.out_count
+    };
+    if (game.gameweek === null) {
+      return {
+        leagueName: game.league_name,
+        game: { ...summary, round: null, gameweek: null, players: [] }
+      };
+    }
+
+    // In round 1 the list has each member. Later, it has each player in the game.
+    const playersQuery = await sql.query<
+      { id: number; name: string | null; email: string } & {
+        [K in keyof RoundListPick]: RoundListPick[K] | null;
+      }
+    >(
+      `
+        WITH picks AS (
+            SELECT *
+            FROM results
+            WHERE game_id = ($1)
+        ), in_the_game AS (
+            SELECT
+                user_id
+            FROM picks
+            WHERE fpl_gw < ($2)
+            GROUP BY user_id
+            HAVING BOOL_AND(correct IS TRUE)
+                AND MIN(fpl_gw) = (SELECT MIN(fpl_gw) FROM picks)
+        )
+        SELECT
+            users.id
+            , users.name
+            , users.email
+            , picks.team_selected
+            , picks.team_opposing
+            , picks.team_selected_location
+            , picks.result_selected
+            , picks.correct
+        FROM users
+        LEFT JOIN picks ON picks.user_id = users.id
+            AND picks.fpl_gw = ($2)
+        WHERE CASE WHEN ($4)::int = 1
+            THEN users.id IN (SELECT user_id FROM user_leagues WHERE league_id = ($3))
+            ELSE users.id IN (SELECT user_id FROM in_the_game)
+        END
+        ORDER BY LOWER(COALESCE(users.name, users.email)), users.id;
+      `,
+      [game.game_id, game.gameweek, game.league_id, totals.round]
+    );
+
+    return {
+      leagueName: game.league_name,
+      game: {
+        ...summary,
+        round: totals.round,
+        gameweek: game.gameweek,
+        players: playersQuery.rows.map(({ id, name, email, ...pick }) => ({
+          userId: String(id),
+          name,
+          email,
+          pick:
+            pick.team_selected === null ? null : (pick as RoundListPick)
+        }))
+      }
+    };
+  } catch (error) {
+    console.error('Database Error:', error);
+    throw new Error('Failed to fetch the round list.');
   }
 }

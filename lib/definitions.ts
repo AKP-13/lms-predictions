@@ -118,3 +118,35 @@ export type LeagueHeading = {
   leagueName: string;
   week: { round: number; gameweek: number } | null;
 };
+
+export type RoundListPick = Pick<
+  Results,
+  | 'team_selected'
+  | 'team_opposing'
+  | 'team_selected_location'
+  | 'result_selected'
+> & { correct: boolean | null };
+
+export type RoundListPlayer = {
+  userId: string;
+  name: string | null;
+  email: string;
+  pick: RoundListPick | null;
+};
+
+// `round` and `gameweek` are null when the pick week is unknown.
+export type RoundListGame = {
+  gameNumber: number;
+  round: number | null;
+  gameweek: number | null;
+  pot: number;
+  currency: string;
+  outCount: number;
+  players: RoundListPlayer[];
+};
+
+// `game` is null when the league has no game.
+export type RoundList = {
+  leagueName: string;
+  game: RoundListGame | null;
+};

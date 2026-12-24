@@ -36,6 +36,10 @@ _Avoid_: Owner, superuser
 The page at `/admin` where the admin runs the Premier League game. Any other user, and a visitor with no session, goes to the **Home page**. The World Cup admin pages are separate: they live at `/admin/wc` and `/admin/wc/knockout`.
 _Avoid_: Admin dashboard, admin panel
 
+**Round list**:
+The list on the **Admin page** of each player in the current round, with the pick or "No pick yet". In round 1, it has each member of the league. In a later round, it has each player who is in the game. The current round is the round that the players pick for now. After the deadline, it stays that round while a pick of it is pending.
+_Avoid_: Pick list, player list
+
 **Set password**:
 The act of choosing a password for an account that already exists. One form covers both the first password and every later one. It never asks for the current password: the session is the authorization. This is how a magic-link user adds a password.
 _Avoid_: Change password, update password, reset password
