@@ -258,11 +258,15 @@ describe('decidePick refuses', () => {
     });
   });
 
-  it('a new pick in an old game when the next season starts', () => {
-    // The gameweek numbers of the old game are higher than the pick week.
-    expect(decide({ gamePicks: [other(36), other(37)] })).toMatchObject({
+  // The gameweek numbers of last season's game are higher than the pick week.
+  it.each([
+    ['a player who is still in', [own(36, 'Chelsea'), own(37, 'Everton')]],
+    ['a new player', [other(36), other(37)]]
+  ])('%s in a game from last season', (_, gamePicks) => {
+    expect(decide({ gamePicks })).toEqual({
       ok: false,
-      reason: expect.stringMatching(/already started/)
+      status: 409,
+      reason: 'There is no game for you to join right now.'
     });
   });
 });

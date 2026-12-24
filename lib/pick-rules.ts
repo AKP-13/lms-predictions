@@ -83,12 +83,13 @@ export function decidePick({
   if (!fpl || !week) return refuseWithoutFplData();
   const { gameweek, fixtures, deadline } = week;
 
-  if (!gamePicks) {
+  // A game does not cross two seasons, so a pick for a later gameweek means
+  // that the latest game is from last season.
+  if (!gamePicks || gamePicks.some(({ fpl_gw }) => fpl_gw > gameweek)) {
     return refuse(409, 'There is no game for you to join right now.');
   }
 
-  // Not `<`: after the summer, the picks of an old game have higher gameweeks.
-  const earlierPicks = gamePicks.filter(({ fpl_gw }) => fpl_gw !== gameweek);
+  const earlierPicks = gamePicks.filter(({ fpl_gw }) => fpl_gw < gameweek);
   const earlierGameweeks = new Set(earlierPicks.map(({ fpl_gw }) => fpl_gw));
   const round = earlierGameweeks.size + 1;
   const ownEarlierPicks = earlierPicks.filter(({ is_own }) => is_own);

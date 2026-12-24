@@ -37,7 +37,8 @@ export async function POST(request: Request) {
         // Send email using Resend
         const resend = new Resend(process.env.AUTH_RESEND_KEY);
 
-        await resend.emails.send({
+        // Resend returns an API error. It does not throw it.
+        const { error } = await resend.emails.send({
           from: 'Last Player Standing <noreply@lmsiq.co.uk>',
           to: [userEmail],
           bcc: [process.env.NEXT_PUBLIC_MY_EMAIL_ADDRESS || ''],
@@ -55,6 +56,7 @@ export async function POST(request: Request) {
             <p>If you need to change your prediction, or that doesn't look right, please email <a href="mailto:${process.env.NEXT_PUBLIC_MY_EMAIL_ADDRESS}">${process.env.NEXT_PUBLIC_MY_EMAIL_ADDRESS}</a></p>
             `
         });
+        if (error) throw error;
       } catch (error) {
         console.error('Failed to send the pick confirmation email:', error);
       }
