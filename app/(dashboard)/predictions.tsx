@@ -166,16 +166,15 @@ const Predictions = ({
         },
         body: JSON.stringify({
           team_selected: selectedTeam,
-          team_opposing: opposingTeamName,
-          team_selected_location: selectedTeamLocation,
           result_selected: selectedOutcome,
-          fpl_gw: predictionGwNumber,
-          round_number: previousPicksArr.length + 1
+          fpl_gw: predictionGwNumber
         })
       });
       if (!res.ok) {
+        const refusal = await res.json().catch(() => null);
         throw new Error(
-          `Failed to submit prediction. Please email it to ${process.env.NEXT_PUBLIC_MY_EMAIL_ADDRESS} instead.`
+          refusal?.reason ??
+            `Failed to submit prediction. Please email it to ${process.env.NEXT_PUBLIC_MY_EMAIL_ADDRESS} instead.`
         );
       }
       setSuccess(true);

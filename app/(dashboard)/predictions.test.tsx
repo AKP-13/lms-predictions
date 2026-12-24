@@ -148,7 +148,7 @@ describe('Predictions outcome buttons', () => {
 });
 
 describe('Predictions submit', () => {
-  it('posts the team, opponent, location, outcome, gameweek and next round', async () => {
+  it('posts only the team, the outcome and the gameweek on screen', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal('fetch', fetchMock);
     renderForm({ results: { 7: [pick({ round_number: 1 })] } });
@@ -170,17 +170,14 @@ describe('Predictions submit', () => {
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({
       team_selected: 'Brighton',
-      team_opposing: 'Arsenal',
-      team_selected_location: 'Away',
       result_selected: 'Draw',
-      fpl_gw: 5,
-      round_number: 2
+      fpl_gw: 5
     });
     expect(await screen.findByText('Prediction submitted!')).toBeVisible();
   });
 
-  it('shows the error in words when the submit fails', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }));
+  async function submitAndReadError(response: object) {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
     renderForm();
 
     fireEvent.change(screen.getByLabelText('Team'), {
@@ -189,7 +186,26 @@ describe('Predictions submit', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Win' }));
     fireEvent.click(screen.getByRole('button', { name: /lock it in/i }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    return screen.findByRole('alert');
+  }
+
+  it('shows the reason when the server refuses the pick', async () => {
+    const reason = 'The deadline for Gameweek 5 has passed.';
+    const alert = await submitAndReadError(
+      Response.json({ reason }, { status: 403 })
+    );
+
+    expect(alert).toHaveTextContent(reason);
+    expect(screen.queryByText('Prediction submitted!')).not.toBeInTheDocument();
+    // The player keeps the choice, to change only what is wrong.
+    expect(screen.getByLabelText('Team')).toHaveValue('Arsenal');
+  });
+
+  it.each([
+    ['has no reason', Response.json({}, { status: 500 })],
+    ['is not JSON', new Response('<html>', { status: 502 })]
+  ])('says how to send the pick when the error %s', async (_, response) => {
+    expect(await submitAndReadError(response)).toHaveTextContent(
       /failed to submit prediction/i
     );
   });
